@@ -92,6 +92,12 @@ Run `sample` first. It translates 300 random strings and prints an estimate for 
 strings: hours for a local model, dollars for Claude. That lets you decide before starting
 the long run.
 
+How good the translations are depends on the model. On the same 300 strings, Qwen3 8B made
+more mistakes than Qwen3.5 9B: it left more strings empty or partly in Chinese, and its
+translations read less naturally ("striped shirt" where Qwen3.5 9B said "plaid shirt").
+Read a sample of the output before the full run. A stronger model gives a dataset that
+reads better. See [docs/dataset.md](docs/dataset.md#1-translate) for the comparison.
+
 With Claude, translation runs as a batch:
 
 1. Run `translate submit`.
