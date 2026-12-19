@@ -1,0 +1,45 @@
+# OpenSearch (+ Dashboards) to load into, and the pipeline as a one-off service:
+#   docker compose up -d opensearch dashboards
+#   docker compose run --rm kuaisearch-to-ubi all --data-dir /data/lite --out-dir /data/ubi \
+#       --backend ollama --english-only
+# Translation needs a model server you run yourself; point OLLAMA_URL or VLLM_URL at it.
+services:
+  opensearch:
+    image: opensearchproject/opensearch:3.10.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms2g -Xmx2g
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: [opensearch-data:/usr/share/opensearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      retries: 30
+
+  dashboards:
+    image: opensearchproject/opensearch-dashboards:3.10.0
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports: ["127.0.0.1:5601:5601"]
+    depends_on: [opensearch]
+
+  kuaisearch-to-ubi:
+    build: .
+    profiles: [tools]
+    environment:
+      OPENSEARCH_URL: http://opensearch:9200
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      VLLM_URL: ${VLLM_URL:-http://host.docker.internal:8000}
+      VLLM_API_KEY: ${VLLM_API_KEY:-}
+      TRANSLATE_MODEL: ${TRANSLATE_MODEL:-qwen3:8b}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["${DATA_DIR:-./data}:/data"]
+    depends_on:
+      opensearch: {condition: service_healthy}
+
+volumes:
+  opensearch-data:

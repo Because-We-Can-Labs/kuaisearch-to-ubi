@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kuaisearch-to-ubi"
+version = "0.1.0"
+description = "Turn the KuaiSearch Lite search log into User Behavior Insights (UBI) indices in OpenSearch"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["opensearch-py>=2.4"]
+
+[project.optional-dependencies]
+claude = ["anthropic>=0.75"]
+
+[project.scripts]
+kuaisearch-to-ubi = "kuaisearch_to_ubi.__main__:main"
+
+[tool.setuptools]
+packages = ["kuaisearch_to_ubi"]
