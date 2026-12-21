@@ -30,9 +30,27 @@ From the full Lite release, English-only:
 | Purchase events | 50,911 |
 | Products | 5,548,488 |
 
-The indices are `<prefix>-ubi-queries-v<N>`, `<prefix>-ubi-events-v<N>` and
-`<prefix>-products-v<N>`. Their aliases are `<prefix>_queries`, `<prefix>_events` and
-`<prefix>_products`.
+## Index names
+
+Each load creates three versioned indices and, with `--aliases` (always on in `all`), points
+one alias at each:
+
+| Index | Alias | Holds |
+| --- | --- | --- |
+| `<prefix>-ubi-queries-v<N>` | `<prefix>_queries` | one document per search (UBI query store) |
+| `<prefix>-ubi-events-v<N>` | `<prefix>_events` | `search`, `click` and `purchase` events (UBI event store) |
+| `<prefix>-products-v<N>` | `<prefix>_products` | the product catalogue, not part of UBI |
+
+`<prefix>` is `--prefix` (default `kuaisearch`) and `<N>` is `--version` (default 1). With the
+defaults you get `kuaisearch-ubi-queries-v1` behind the alias `kuaisearch_queries`, and so on.
+
+Query through the aliases, not the versioned names. A new version is loaded next to the old
+one, and the aliases move only after every count matches the manifest, so readers never see
+a half-loaded index. `load` refuses to overwrite an index that already exists.
+
+UBI Visualiser and the UBI plugin default to the prefix `ubi` (`ubi_queries`, `ubi_events`).
+Load with `--prefix ubi` to match that default, or keep `kuaisearch` and set the prefix in the
+visualiser (see [Viewing the data with UBI Visualiser](#viewing-the-data-with-ubi-visualiser)).
 
 [docs/dataset.md](docs/dataset.md) explains how the dataset is built and what it assumes:
 rebuilt visits, made-up absolute times and imperfect translations. Read it before drawing
@@ -117,6 +135,42 @@ move to the new indices, and the old indices are kept.
 | translate, Qwen3 8B on a laptop (Ollama) | about 3× slower than the vLLM server | |
 | convert | about 1 min, 2.3 GB memory | 2.7 GB |
 | load | about 3–8 min | 3.4 GB in OpenSearch |
+
+## Viewing the data with UBI Visualiser
+
+[UBI Visualiser](https://github.com/Because-We-Can-Labs/dashboards-ubi-visualiser) is an
+OpenSearch Dashboards plugin that shows the search log, the sessions, and the diversity of
+results across a session. It also scores searches with nDCG against judgements. To install it
+into the Dashboards container from `compose.yaml`:
+
+```sh
+docker compose up -d opensearch dashboards
+docker compose exec dashboards bin/opensearch-dashboards-plugin install \
+    https://github.com/Because-We-Can-Labs/dashboards-ubi-visualiser/releases/download/v1.4.2/ubiVisualiser-1.4.2-osd-3.10.0.zip
+docker compose restart dashboards
+```
+
+A plugin loads only on the Dashboards version it was built for. Pick the zip that matches the
+`opensearch-dashboards` image tag in `compose.yaml` (3.10.0). The plugin is installed inside
+the container, so `docker compose down` or a new image removes it. Run the install again
+after either.
+
+Then open http://127.0.0.1:5601, go to UBI Visualiser, and set it up:
+
+1. **Settings → Indices**: set the UBI data prefix to your `--prefix` (`kuaisearch` by
+   default). The plugin then reads `kuaisearch_queries` and `kuaisearch_events`, the aliases
+   the load created. If you loaded with `--prefix ubi`, the plugin's default already fits.
+2. For the LLM judge, also set the documents index to `<prefix>_products` with id field
+   `item_id`. With `--english-only` the products have no title, so `category_en` is the only
+   English text field the judge can read.
+3. Set the time range to 2025-01-01 through 2025-01-13. The timestamps are made up from
+   `time_index` (see [docs/dataset.md](docs/dataset.md)), so a range relative to today shows
+   nothing.
+
+Judgements go to `<prefix>_judgments`. This tool does not create that index. Until it exists,
+the nDCG columns stay blank.
+[ubi-search-attribution](https://github.com/Because-We-Can-Labs/ubi-search-attribution) fills
+`<prefix>_attribution` for the plugin's Attribution tab.
 
 ## Options worth knowing
 
